@@ -12,7 +12,9 @@ const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const outName = 'Lienzo-win-x64';
-const out = path.join(root, 'dist', outName);
+const out = path.join(process.env.LIENZO_SALIDA ? path.resolve(process.env.LIENZO_SALIDA) : path.join(root, 'dist'), outName);
+const firma = require('./firma.js');
+const firmaCfg = firma.leerConfig(); // null = sin firma
 const appDir = path.join(out, 'resources', 'app');
 const noZip = process.argv.includes('--sin-zip');
 
@@ -64,6 +66,14 @@ for (const src of list) {
 }
 log(`${list.length} dependencias copiadas`);
 
+// 3b) Firma digital de Lienzo.exe (si hay certificado en firma.json)
+if (firmaCfg) {
+  firma.firmarArchivo(firmaCfg, path.join(out, 'Lienzo.exe'));
+  log('Lienzo.exe ' + firma.describir(firmaCfg));
+} else {
+  log('Lienzo.exe sin firma digital (no hay firma.json)');
+}
+
 // 4) Script para que el doble clic en los proyectos abra este Lienzo.exe
 fs.copyFileSync(path.join(root, 'Asociar archivos de Lienzo.ps1'), path.join(out, 'Asociar archivos de Lienzo.ps1'));
 
@@ -82,16 +92,16 @@ fs.writeFileSync(path.join(out, 'LEEME.txt'), [
   '',
 ].join('\r\n'));
 
-console.log(`\nListo: ${path.join('dist', outName, 'Lienzo.exe')}  (${size(out)})`);
+console.log(`\nListo: ${path.relative(root, path.join(out, 'Lienzo.exe'))}  (${size(out)})`);
 
 // 6) Zip para compartir
 if (!noZip && process.platform === 'win32') {
-  const zip = path.join(root, 'dist', `${outName}.zip`);
+  const zip = path.join(path.dirname(out), `${outName}.zip`);
   fs.rmSync(zip, { force: true });
   console.log('Comprimiendo en un .zip para compartir (tarda un poco)…');
   // tar.exe viene con Windows 10/11 y crea .zip; Compress-Archive falla con archivos de fecha anterior a 1980
   const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
   execFileSync(tar, ['-a', '-c', '-f', path.basename(zip), path.basename(out)], { cwd: path.dirname(out), stdio: 'inherit' });
-  console.log(`Zip: ${path.join('dist', outName + '.zip')}  (${size(zip)})`);
+  console.log(`Zip: ${path.relative(root, zip)}  (${size(zip)})`);
 }
 console.log('');

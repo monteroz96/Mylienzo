@@ -16,3 +16,8 @@ desktop.ini
 .DS_Store
 *.log
 npm-debug.log*
+
+# Firma digital: configuración y certificados locales (nunca se suben)
+firma.json
+*.pfx
+*.p12

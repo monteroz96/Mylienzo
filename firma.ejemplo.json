@@ -1,0 +1,23 @@
+{
+  "_ayuda": "Copia este archivo como firma.json y deja solo UNA de las opciones de abajo (renombra la elegida a la raíz). firma.json no se sube a Git. Guía completa: docs/FIRMA.md",
+
+  "opcion_almacen": {
+    "tipo": "almacen",
+    "huella": "AQUI_LA_HUELLA_SHA1_DEL_CERTIFICADO",
+    "editor": "Nombre exacto que aparece en el certificado"
+  },
+
+  "opcion_pfx": {
+    "tipo": "pfx",
+    "archivo": "C:/ruta/a/mi-certificado.pfx",
+    "editor": "Nombre exacto que aparece en el certificado"
+  },
+
+  "opcion_azure": {
+    "tipo": "azure",
+    "endpoint": "https://eus.codesigning.azure.net",
+    "cuenta": "nombre-de-la-cuenta-de-firma",
+    "perfil": "nombre-del-perfil-de-certificado",
+    "editor": "Nombre exacto que aparece en el certificado"
+  }
+}
