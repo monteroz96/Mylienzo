@@ -2,7 +2,7 @@
 // Animador: línea de tiempo por fotogramas (capas, fotogramas clave, interpolaciones, audio, cabezal).
 
 const AN_RULER = 22, AN_ROW = 24;
-const AN_LAYER_ICON = { normal: '▭', guide: '〰', audio: '🔊', camera: '🎥' };
+const AN_LAYER_ICON = { normal: '▭', guide: '〰', audio: '🔊', camera: '🎥', mask: '◐', light: '💡', particles: '✨' };
 
 const AnimTimeline = {
   cw: 12, // ancho de cada fotograma
@@ -48,13 +48,13 @@ const AnimTimeline = {
     const tl = anTimeline();
     const cur = anLayer(tl);
     tl.layers.forEach((L, i) => {
-      const guided = L.type === 'normal' && L.guide && anFindLayer(L.guide, tl);
+      const guided = (L.type === 'normal' && L.guide && anFindLayer(L.guide, tl)) || (L.mask && anFindLayer(L.mask, tl));
       const row = el('div', { class: 'a-layer' + (cur === L ? ' active' : '') + (L.visible ? '' : ' off') + (guided ? ' guided' : ''), 'data-i': i });
       const name = el('span', { class: 'a-lname', title: L.name }, L.name);
       const eye = el('button', { class: 'a-lbtn' + (L.visible ? '' : ' dim'), title: 'Mostrar u ocultar' }, L.visible ? '👁' : '—');
       const lock = el('button', { class: 'a-lbtn' + (L.locked ? '' : ' dim'), title: 'Bloquear' }, L.locked ? '🔒' : '🔓');
       const out = el('button', { class: 'a-lout' + (L.outline ? ' on' : ''), title: 'Ver solo contornos', style: `border-color:${L.color};${L.outline ? '' : `background:${L.color}`}` });
-      row.append(el('span', { class: 'a-licon' }, AN_LAYER_ICON[L.type] || '▭'), name, eye, lock, out);
+      row.append(...[el('span', { class: 'a-licon' }, AN_LAYER_ICON[L.type] || '▭'), name, L.parent ? el('span', { class: 'a-lparent', title: 'Relacionada con «' + (anFindLayer(L.parent.layer, tl)?.name || '?') + '»' }, '🔗') : null, eye, lock, out].filter(Boolean));
       eye.onclick = (e) => { e.stopPropagation(); L.visible = !L.visible; anCommit(L.visible ? 'Mostrar capa' : 'Ocultar capa'); AnimUI.refreshAll(); };
       lock.onclick = (e) => { e.stopPropagation(); L.locked = !L.locked; if (L.locked) Anim.sel = Anim.sel.filter((id) => anFindSelected(id)?.layer !== L); anCommit(L.locked ? 'Bloquear capa' : 'Desbloquear capa'); AnimUI.refreshAll(); };
       out.onclick = (e) => { e.stopPropagation(); L.outline = !L.outline; anCommit('Contornos de capa'); AnimUI.refreshAll(); };
@@ -308,7 +308,7 @@ const AnimTimeline = {
 
   dbl(e) {
     const h = this.hit(e);
-    if (!h.layer || h.layer.type !== 'normal' || h.layer.locked) return;
+    if (!h.layer || !anIsObjLayer(h.layer) || h.layer.locked) return;
     const st = anLayerState(h.layer, h.f, anTimeline());
     Anim.sel = st ? st.elements.map((x) => x.id) : [];
     AnimUI.refreshPanels();

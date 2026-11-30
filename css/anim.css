@@ -100,3 +100,7 @@
 #a-tl-frames { position: relative; overflow: auto; min-width: 0; min-height: 0; }
 #a-tl-spacer { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; }
 #a-tl-canvas { position: absolute; left: 0; top: 0; }
+
+/* Capas avanzadas y pinceles */
+.a-lparent { font-size: 11px; margin-right: 2px; opacity: .85; }
+.a-brush-prev { width: 28px; height: 28px; border-radius: 4px; border: 1px solid #555; vertical-align: middle; margin: 0 4px; }

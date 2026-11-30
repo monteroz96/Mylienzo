@@ -55,7 +55,13 @@ Lienzo recupera la idea de aquellos editores que funcionaban en el navegador con
 - **Línea de tiempo con fotogramas clave, interpolaciones y papel cebolla**, como en Flash.
 - **Personajes con huesos** y movimientos listos: caminar, correr, saltar, saludar, sentarse, bailar, aplaudir…
 - **Cámara programable**: seguir a un personaje, acercar y alejar sobre escenarios más grandes que el lienzo.
-- **Varias escenas**, **símbolos** reutilizables y **trayectorias** de movimiento.
+- **Varias escenas**, **símbolos** reutilizables y **trayectorias** de movimiento (con la trayectoria completa visible).
+- **Capas avanzadas:** máscaras (con borde suave e inversión), relacionar capas (una capa sigue a otra o al hueso de un personaje), modos de fusión y opacidad.
+- **Luces y sombras:** luz puntual, foco, direccional y ambiental; las capas proyectan sombra según las luces y los objetos pueden brillar y emitir luz.
+- **Partículas y simulaciones:** fuego, humo, chispas, lluvia, nieve, chorro de agua, salpicaduras, cascada, ondas, burbujas, confeti, magia, explosiones y hojas al viento.
+- **Física:** pelo, capas y colas que se balancean solas con el movimiento del cuerpo, y telas (banderas, cortinas) que ondean con el viento.
+- **Pinceles:** redondo, marcador, lápiz, tinta, caligrafía, aerógrafo, carboncillo, acuarela, spray y **pinceles de textura** hechos con cualquier imagen (con presión del lápiz digital).
+- **Recorte automático:** quitar el fondo y separar un dibujo en piezas.
 - **Sonido** en capas de audio, con **velocidad ajustable** (manteniendo el tono de la voz) y **sincronía labial** automática.
 - Exporta a **MP4, GIF o secuencia PNG**.
 
@@ -65,6 +71,7 @@ Lienzo recupera la idea de aquellos editores que funcionaban en el navegador con
 - **Línea de tiempo con varias pistas** de video, imagen, texto y audio.
 - **Velocidad**: cámara lenta, rápida, curvas de velocidad, al revés y congelar fotograma.
 - **Reducir ruido de fondo** de voces y videos (ventilador, aire, zumbido), con vista previa antes y después.
+- **Seguimiento de movimiento:** pega un texto, sticker o imagen a algo que se mueve en el video.
 - **Subtítulos automáticos** con reconocimiento de voz local (sin internet, después de descargar el modelo una vez).
 - **Grabar voz** con el micrófono, **transiciones**, **efectos**, **stickers** y **plantillas**.
 - **Música y efectos de sonido originales** generados por el propio Lienzo: libres de derechos.
@@ -93,6 +100,8 @@ En Windows también puedes hacer doble clic en **`Lienzo.bat`**.
 | `npm run dist` | `Crear ejecutable.bat` | `dist/Lienzo-win-x64/` y su `.zip` |
 | `npm run icono` | — | Vuelve a dibujar el icono (`build/icon.png` y `build/icon.ico`) |
 
+**Firma digital:** si tienes un certificado de firma de código, crea un `firma.json` y los dos comandos firman los ejecutables automáticamente. Todo está explicado en [docs/FIRMA.md](docs/FIRMA.md).
+
 ### Estructura
 
 ```
@@ -102,7 +111,7 @@ index.html, css/        Interfaz
 js/                     Editor de imágenes (capas, herramientas, filtros, figuras…)
 js/anim/                Animador (línea de tiempo, huesos, cámara, audio, exportación)
 js/video/               Editor de video (pistas, velocidad, ruido, subtítulos, sonido, exportación)
-scripts/                Construcción del ejecutable y del icono
+scripts/                Construcción del ejecutable, firma digital e icono
 build/                  Icono de la aplicación
 ```
 

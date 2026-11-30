@@ -135,6 +135,7 @@ function anLerpEl(a, b, t, k) {
     const ta = a.tint || { c: b.tint.c, a: 0 }, tb = b.tint || { c: a.tint.c, a: 0 };
     r.tint = { c: anLerpColor(ta.c, tb.c, t), a: anLerp(ta.a, tb.a, t) };
   }
+  if (a.li || b.li) r.li = anLerpLight(a.li, b.li, t);
   if (a.pose || b.pose) {
     const pa = a.pose || {}, pb = b.pose || {};
     r.pose = {};
@@ -427,14 +428,8 @@ function anPoolCanvas(i, w, h) {
 // o: {editor:bool} ; m: matriz del espacio de la línea de tiempo a píxeles del lienzo
 function anDrawTimeline(ctx, tl, f, o, m, alpha = 1, depth = 0) {
   if (depth > 10) return;
-  for (let i = tl.layers.length - 1; i >= 0; i--) {
-    const L = tl.layers[i];
-    if (L.type !== 'normal' || !L.visible) continue;
-    const st = anLayerState(L, f, tl);
-    if (!st) continue;
-    const outline = o.editor && L.outline ? L.color : null;
-    for (const e of st.elements) anDrawElement(ctx, e, st.local, o, m, alpha, depth, outline);
-  }
+  // Máscaras, capas relacionadas, fusión, luces, sombras, resplandor y partículas: ver anim-fx.js
+  anFxDrawTimeline(ctx, tl, f, o, m, alpha, depth);
 }
 
 function anDrawElement(ctx, e, local, o, m0, alpha, depth, outline) {
@@ -478,6 +473,7 @@ function anDrawContent(ctx, e, local, o, m, a, depth) {
     }
     const r = Anim.rt.get(e.ref), as = anFindAsset(e.ref);
     if (!r?.canvas || !as) return;
+    if (e._cloth) { anDrawWarped(ctx, r.canvas, e._cloth.R.uv, e._cloth.local, e._cloth.R.tris, m, a); return; } // tela (anim-sim.js)
     AM.set(ctx, m);
     ctx.globalAlpha = a;
     ctx.drawImage(r.canvas, as.ox || 0, as.oy || 0);
@@ -488,6 +484,7 @@ function anDrawContent(ctx, e, local, o, m, a, depth) {
     const rg = anFindRig(e.ref);
     if (rg) anDrawRig(ctx, rg, e.pose || {}, m, a, o, depth, e.sw || {}, local);
   }
+  // 'light' y 'emitter' los dibuja su capa (anim-fx.js / anim-particles.js)
 }
 
 function anDrawRig(ctx, rig, pose, m, a, o, depth = 0, sw = {}, local = 0) {
@@ -569,13 +566,15 @@ function anTimelineBounds(tl, f, depth) {
     if (L.type !== 'normal' || !L.visible) continue;
     const st = anLayerState(L, f, tl);
     if (!st) continue;
-    for (const e of st.elements) out = anBoundsThrough(anContentBounds(e, st.local, depth + 1), anElMatrix(e), out);
+    const lm = anLayerMatrix(tl, L, f);
+    for (const e of st.elements) out = anBoundsThrough(anContentBounds(e, st.local, depth + 1), AM.mul(lm, anElMatrix(e)), out);
   }
   return out;
 }
 
 // Límites del contenido de un elemento en su espacio local.
 function anContentBounds(e, local = 0, depth = 0) {
+  if (e.kind === 'light' || e.kind === 'emitter') return anSpecialBounds(e);
   if (e.kind === 'image' || e.kind === 'drawing') {
     const pt = Anim.paint;
     if (pt && pt.kind === 'el' && pt.id === e.id) return { x1: pt.ox, y1: pt.oy, x2: pt.ox + pt.canvas.width, y2: pt.oy + pt.canvas.height };
@@ -612,6 +611,7 @@ function anRigBounds(rig, pose) {
 // ¿El punto (x,y) del espacio local toca el contenido visible?
 function anHitContent(e, local, x, y, depth = 0) {
   if (depth > 8) return false;
+  if (e.kind === 'light' || e.kind === 'emitter') { const b = anSpecialBounds(e); return x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2; }
   if (e.kind === 'image' || e.kind === 'drawing') {
     const a = anFindAsset(e.ref);
     if (!a) return false;
@@ -634,9 +634,10 @@ function anHitTimeline(tl, f, x, y, depth) {
     if (L.type !== 'normal' || !L.visible) continue;
     const st = anLayerState(L, f, tl);
     if (!st) continue;
+    const lm = anLayerMatrix(tl, L, f);
     for (let i = st.elements.length - 1; i >= 0; i--) {
       const e = st.elements[i];
-      const p = AM.apply(AM.inv(anElMatrix(e)), x, y);
+      const p = AM.apply(AM.inv(AM.mul(lm, anElMatrix(e))), x, y);
       if (anHitContent(e, st.local, p.x, p.y, depth)) return true;
     }
   }
@@ -685,7 +686,9 @@ function anHistReset() {
   Anim.hIndex = 0;
 }
 
+let anSimVersion = 0; // cambia con cada edición: invalida las cachés de física y partículas
 function anCommit(label) {
+  anSimVersion++;
   Anim.hist.splice(Anim.hIndex + 1);
   Anim.hist.push({ label, snap: anSnapshot() });
   if (Anim.hist.length > 120) Anim.hist.shift();
@@ -694,6 +697,7 @@ function anCommit(label) {
 }
 
 function anRestore(snap) {
+  anSimVersion++;
   Anim.project = JSON.parse(snap);
   if (!anP().scenes.some((s) => s.id === Anim.sceneId)) Anim.sceneId = anP().scenes[0].id;
   Anim.ctx = Anim.ctx.filter((c) => (c.type === 'symbol' ? anFindSymbol(c.id) : anFindRig(c.id)));
@@ -786,12 +790,13 @@ function anCamMatrix(cam) {
 // ---------- Elementos seleccionados ----------
 
 // Busca un elemento por id en el fotograma actual: {layer, el (estado evaluado), st}
+// pm = matriz de la capa (padre); la matriz «mundial» del elemento es pm · anElMatrix(el)
 function anFindSelected(id, tl = anTimeline(), f = Anim.frame) {
   for (const L of tl.layers) {
-    if (L.type !== 'normal') continue;
+    if (!anIsObjLayer(L)) continue;
     const st = anLayerState(L, f, tl);
     const e = st && st.elements.find((x) => x.id === id);
-    if (e) return { layer: L, el: e, st };
+    if (e) return { layer: L, el: e, st, pm: anLayerMatrix(tl, L, f) };
   }
   return null;
 }
@@ -816,10 +821,11 @@ function anEditElements(ids, fn, f = Anim.frame) {
 function anVisibleElements(tl = anTimeline(), f = Anim.frame, includeLocked = false) {
   const out = [];
   for (const L of tl.layers) {
-    if (L.type !== 'normal' || !L.visible || (L.locked && !includeLocked)) continue;
+    if (!anIsObjLayer(L) || !L.visible || (L.locked && !includeLocked)) continue;
     const st = anLayerState(L, f, tl);
     if (!st) continue;
-    for (let i = st.elements.length - 1; i >= 0; i--) out.push({ layer: L, el: st.elements[i], st, m: anElMatrix(st.elements[i]) });
+    const pm = anLayerMatrix(tl, L, f);
+    for (let i = st.elements.length - 1; i >= 0; i--) out.push({ layer: L, el: st.elements[i], st, pm, m: AM.mul(pm, anElMatrix(st.elements[i])) });
   }
   return out;
 }

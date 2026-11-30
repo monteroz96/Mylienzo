@@ -201,6 +201,8 @@ const VideoUI = {
       if (!Video.project || e.button !== 0) return;
       const r = cv.getBoundingClientRect();
       const px = (e.clientX - r.left) / this.stageScale, py = (e.clientY - r.top) / this.stageScale;
+      // Elegir un punto (seguimiento de movimiento)
+      if (this._pickPoint) { const f = this._pickPoint; this._pickPoint = null; this._pickDone?.(); f({ x: px, y: py }); return; }
       // Selecciona el clip visible más alto bajo el puntero
       const clips = activeVisualClips(Video.time).reverse();
       let hit = null;
@@ -977,6 +979,18 @@ const VideoUI = {
       num(v, 'Posición Y', c, 'y', { min: -Video.project.height, max: Video.project.height, unit: 'px', dec: 0 });
       num(v, 'Rotación', c, 'rotation', { min: -180, max: 180, unit: '°', dec: 0 });
       v.append(el('button', { class: 'btn v-reset', onclick: () => { Object.assign(c, { x: 0, y: c.kind === 'text' ? c.y : 0, scale: 1, rotation: 0 }); live(false); commit(); this.renderInspector(); } }, 'Centrar y restablecer'));
+      if (['text', 'sticker', 'image'].includes(c.kind)) {
+        const tk = sec('Seguimiento de movimiento');
+        if (c.track?.pts?.length) {
+          const p = c.track.pts;
+          tk.append(el('div', { class: 'v-info' }, `Pegado a un punto del video entre ${p[0][0].toFixed(1)} s y ${p[p.length - 1][0].toFixed(1)} s. Moverlo ajusta su posición respecto al punto.`));
+          tk.append(el('button', { class: 'btn', tabindex: '-1', onclick: () => runAction({ action: () => trackClipDialog(c) }) }, '🎯 Volver a seguir otro punto…'),
+            el('button', { class: 'btn', tabindex: '-1', onclick: () => { delete c.track; commit(); VEngine.requestRender(); this.renderInspector(); } }, 'Quitar el seguimiento'));
+        } else {
+          tk.append(el('div', { class: 'v-info' }, 'Pega este elemento a algo que se mueve en un video (una cara, una pelota, un coche): coloca el cursor en el momento deseado y elige el punto.'));
+          tk.append(el('button', { class: 'btn', tabindex: '-1', onclick: () => runAction({ action: () => trackClipDialog(c) }) }, '🎯 Seguir un punto del video…'));
+        }
+      }
 
       if (c.kind !== 'text' && c.kind !== 'sticker') {
         const col = sec('Color');

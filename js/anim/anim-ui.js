@@ -152,7 +152,7 @@ const AnimUI = {
       return el('label', { class: 'opt' }, label, r, n);
     };
     const opts = el('div', { class: 'a-opts' });
-    if (t === 'brush') opts.append(range(AN_OPTS.brush, 'size', 1, 200, 'Tamaño', ' px'), range(AN_OPTS.brush, 'opacity', 1, 100, 'Opacidad', '%'), anCheck('Suavizar', AN_OPTS.brush.smooth, (v) => { AN_OPTS.brush.smooth = v; }));
+    if (t === 'brush') this.brushOptions(opts, range);
     else if (t === 'eraser') opts.append(range(AN_OPTS.eraser, 'size', 1, 300, 'Tamaño', ' px'));
     else if (t === 'shape') {
       opts.append(el('label', { class: 'opt' }, 'Forma', anSelect([['rect', 'Rectángulo'], ['ellipse', 'Elipse'], ['line', 'Línea']], AN_OPTS.shape.shape, (v) => { AN_OPTS.shape.shape = v; })),
@@ -206,6 +206,9 @@ const AnimUI = {
       tb('+ Capa', 'Nueva capa', () => this.addLayer('normal')),
       tb('〰', 'Nueva capa guía de movimiento', () => this.addLayer('guide')),
       tb('🔊', 'Nueva capa de audio', () => this.addLayer('audio')),
+      tb('◐', 'Nueva capa de máscara (recorta la capa de debajo)', () => this.addLayer('mask')),
+      tb('💡', 'Nueva capa de luces', () => this.addLayer('light')),
+      tb('✨', 'Nueva capa de partículas (fuego, humo, lluvia, nieve…)', () => this.particlesDialog()),
       tb('🎥', 'Añadir cámara', () => { this.ensureCameraLayer(); anCommit('Añadir cámara'); this.refreshAll(); }),
       tb('🗑', 'Eliminar capa', () => this.deleteLayer()));
     const play = tb('▶', 'Reproducir / detener (Intro)', () => AnimPlayer.toggle(false), 'v-tbtn a-play');
@@ -255,6 +258,7 @@ const AnimUI = {
 
   addLayer(type) {
     if (anInRig()) return;
+    if (type === 'mask' || type === 'light' || type === 'particles') return this.addFxLayer(type);
     const tl = anTimeline();
     if (type === 'audio' && anTop()) { toast('Las capas de audio van en la escena'); return; }
     const count = tl.layers.filter((l) => l.type === type).length + 1;
@@ -673,13 +677,13 @@ const AnimUI = {
     const tl = anTimeline();
     const L = anLayer(tl);
     const sel = anSelected();
-    if (sel.length === 1) panel.append(this.elementProps(sel[0]));
+    if (sel.length === 1) panel.append(sel[0].el.kind === 'light' ? this.lightProps(sel[0]) : sel[0].el.kind === 'emitter' ? this.emitterProps(sel[0]) : this.elementProps(sel[0]));
     else if (sel.length > 1) {
       panel.append(anSec(`${sel.length} elementos seleccionados`,
         el('div', { class: 'a-btnrow' }, anBtn('Convertir en símbolo (F8)', () => this.convertToSymbol()), anBtn('Eliminar', () => this.deleteSel())),
         el('div', { class: 'a-btnrow' }, anBtn('⇋ Voltear', () => this.flipSel(true)), anBtn('⇵ Voltear', () => this.flipSel(false)))));
     }
-    if (L) panel.append(this.frameProps(L, tl));
+    if (L) { panel.append(this.frameProps(L, tl)); for (const s of this.layerFxProps(L, tl)) panel.append(s); }
     if (!sel.length) panel.append(this.docProps());
   },
 
@@ -718,6 +722,21 @@ const AnimUI = {
     }
     sec.append(el('div', { class: 'a-btnrow' }, anBtn('⇋', () => this.flipSel(true), 'btn', 'Voltear horizontal'), anBtn('⇵', () => this.flipSel(false), 'btn', 'Voltear vertical'),
       anBtn('⤒', () => this.arrange('front'), 'btn', 'Traer al frente'), anBtn('⤓', () => this.arrange('back'), 'btn', 'Enviar al fondo'), anBtn('🗑', () => this.deleteSel(), 'btn', 'Eliminar')));
+    if (e.kind === 'image' || e.kind === 'drawing') {
+      sec.append(el('div', { class: 'a-btnrow' }, anBtn('✂ Quitar el fondo…', () => this.removeBackgroundDialog(), 'btn a-mini', 'Borra el color de fondo que toca los bordes'), anBtn('✂ Separar en piezas', () => this.splitIslands(), 'btn a-mini', 'Cada zona separada de la imagen pasa a ser una pieza')));
+      const c = { ...AN_CLOTH_DEF, ...(e.cloth || {}) };
+      const setC = (label, key, v) => set(label, (x) => { x.cloth = { ...AN_CLOTH_DEF, ...(x.cloth || {}), [key]: v }; });
+      sec.append(anCheck('〰 Tela (ondea con el viento y el movimiento)', c.on, (v) => setC(v ? 'Convertir en tela' : 'Quitar tela', 'on', v)));
+      if (c.on) {
+        sec.append(anField('Sujeta por', anSelect([['top', 'Arriba (cortina, capa)'], ['left', 'Izquierda (bandera)'], ['right', 'Derecha'], ['corners', 'Esquinas de arriba']], c.pin, (v) => setC('Sujeción de la tela', 'pin', v))),
+          anField('Viento', ...anNumInput(c.wind, { min: -10000, max: 10000, unit: 'px/s²' }, (v) => setC('Viento', 'wind', v))),
+          anField('Ráfagas', ...anNumInput(c.gust * 100, { min: 0, max: 200, unit: '%' }, (v) => setC('Ráfagas', 'gust', v / 100))),
+          anField('Peso', ...anNumInput(c.grav * 100, { min: 0, max: 400, unit: '%' }, (v) => setC('Peso de la tela', 'grav', v / 100))),
+          anField('Rigidez', ...anNumInput(c.stiff * 100, { min: 10, max: 100, unit: '%' }, (v) => setC('Rigidez de la tela', 'stiff', v / 100))),
+          anField('Detalle', ...anNumInput(c.cols, { min: 2, max: 30 }, (v) => set('Detalle de la tela', (x) => { x.cloth = { ...AN_CLOTH_DEF, ...(x.cloth || {}), cols: v | 0, rows: Math.max(2, Math.round((v | 0) * 0.8)) }; }))),
+          el('div', { class: 'v-info' }, 'Se ve al reproducir: el lado sujeto sigue al objeto y el resto cuelga y ondea. Combínalo con «Relacionar con» para que una capa o bandera siga a un personaje.'));
+      }
+    }
     if (it.layer.locked) sec.append(el('div', { class: 'v-info' }, 'La capa está bloqueada.'));
     return sec;
   },
@@ -977,6 +996,7 @@ const AnimUI = {
       { label: 'Personaje de ejemplo (con boca y acciones)', action: () => this.newRigSample() },
       { label: 'Personaje de ejemplo de perfil (para caminar y correr)', action: () => this.newRigSample(true) },
       { label: 'Robot de ejemplo', action: () => this.newRigSample('robot') },
+      { label: 'Personaje de perfil con capa y coleta (física)', action: () => this.newRigSample('capa') },
     ]);
   },
 
@@ -1195,9 +1215,21 @@ const AnimUI = {
       nm.onfocus = () => { Anim.rigSel.bone = b.id; AnimView.requestRender(); };
       const lim = (key, ph) => { const n = el('input', { type: 'number', placeholder: ph, title: key === 'min' ? 'Ángulo mínimo (°)' : 'Ángulo máximo (°)', class: 'a-lim' }); if (b[key] != null) n.value = b[key]; n.onchange = () => { b[key] = n.value === '' ? null : clamp(+n.value, -360, 360); anCommit('Límites del hueso'); }; n.onkeydown = (e) => e.stopPropagation(); return n; };
       const pin = anBtn(b.pin ? '📌' : '📍', () => { b.pin = !b.pin; anCommit('Anclar hueso'); this.refreshPanels(); }, 'icon-btn' + (b.pin ? ' on' : ''), 'Anclar: la cinemática inversa no moverá este hueso ni los de arriba');
-      row.append(nm, lim('min', 'mín'), lim('max', 'máx'), pin, anBtn('🗑', () => this.deleteBone(rig, b), 'icon-btn', 'Eliminar hueso'));
+      const dyn = anBtn('〰', () => { b.dyn = { ...AN_DYN_DEF, ...(b.dyn || {}), on: !b.dyn?.on }; Anim.rigSel.bone = b.id; anCommit(b.dyn.on ? 'Física del hueso' : 'Quitar física'); this.refreshPanels(); }, 'icon-btn' + (b.dyn?.on ? ' on' : ''), 'Física: el hueso se balancea solo (pelo, capa, cola, orejas…)');
+      row.append(nm, lim('min', 'mín'), lim('max', 'máx'), pin, dyn, anBtn('🗑', () => this.deleteBone(rig, b), 'icon-btn', 'Eliminar hueso'));
       row.onclick = (e) => { if (e.target.closest('button,input')) return; Anim.rigSel.bone = b.id; this.refreshPanels(); };
       bsec.append(row);
+    }
+    const sb = bones.find((b) => b.id === Anim.rigSel.bone);
+    if (sb?.dyn?.on) {
+      const d = { ...AN_DYN_DEF, ...sb.dyn };
+      const setD = (label, key, v) => { sb.dyn = { ...d, [key]: v }; anCommit(label); };
+      bsec.append(el('div', { class: 'v-sec-title' }, `〰 Física de «${sb.name}»`),
+        anField('Rigidez', ...anNumInput(d.stiff * 100, { min: 0, max: 100, unit: '%' }, (v) => setD('Rigidez', 'stiff', v / 100))),
+        anField('Amortiguación', ...anNumInput(d.damp * 100, { min: 0, max: 100, unit: '%' }, (v) => setD('Amortiguación', 'damp', v / 100))),
+        anField('Peso', ...anNumInput(d.grav * 100, { min: -200, max: 400, unit: '%' }, (v) => setD('Peso', 'grav', v / 100))),
+        anField('Viento', ...anNumInput(d.wind, { min: -10000, max: 10000, unit: 'px/s²' }, (v) => setD('Viento', 'wind', v))),
+        el('div', { class: 'v-info' }, 'Baja rigidez = más suelto (pelo largo, capa). Alta = vuelve rápido a la pose (orejas, antenas). Actívalo en toda la cadena (p. ej. 3 huesos de una coleta) para que ondule. Se ve al reproducir la escena.'));
     }
     if (!bones.length) bsec.append(el('div', { class: 'v-info' }, 'Sin huesos. Con la herramienta Crear huesos (X), arrastra desde la cadera hacia arriba, y luego desde la punta de cada hueso para formar brazos, piernas y cabeza.'));
     bsec.append(el('div', { class: 'a-btnrow' }, anBtn('Restablecer pose de prueba', () => { Anim.testPose = {}; AnimView.requestRender(); }, 'btn a-mini')));
@@ -1342,7 +1374,7 @@ const AnimUI = {
 
   newRigSample(profile = false) {
     if (anInRig()) { toast('Termina primero de editar el personaje actual'); return; }
-    const rig = profile === 'robot' ? anMakeRobotRig('Robot ' + (anP().rigs.length + 1)) : profile ? anMakeProfileRig('Personaje de perfil ' + (anP().rigs.length + 1)) : anMakeSampleRig('Personaje ' + (anP().rigs.length + 1));
+    const rig = profile === 'capa' ? anAddCapeAndHair(anMakeProfileRig('Héroe con capa ' + (anP().rigs.length + 1)), -1) : profile === 'robot' ? anMakeRobotRig('Robot ' + (anP().rigs.length + 1)) : profile ? anMakeProfileRig('Personaje de perfil ' + (anP().rigs.length + 1)) : anMakeSampleRig('Personaje ' + (anP().rigs.length + 1));
     const L = this.targetLayer();
     const k = anEnsureKey(L, Anim.frame);
     const P = anP();
@@ -1355,11 +1387,12 @@ const AnimUI = {
     this.side = 'poses';
     this.setTool('pose');
     this.refreshAll();
-    toast(profile === 'robot' ? 'Robot listo: arrástralo con la herramienta Pose (K) o aplícale una acción en la pestaña Poses.' : profile ? 'Personaje de perfil listo: en la pestaña Poses aplícale «Caminar de perfil» o «Correr de perfil».' : 'Personaje de ejemplo listo: arrastra sus huesos (K) o aplícale una acción en la pestaña Poses.', 6000);
+    toast(profile === 'capa' ? 'Personaje con capa y coleta: sus huesos «capa» y «coleta» tienen física. Aplícale «Correr de perfil» o «Saltar» y reproduce: la capa y el pelo se mueven solos.' : profile === 'robot' ? 'Robot listo: arrástralo con la herramienta Pose (K) o aplícale una acción en la pestaña Poses.' : profile ? 'Personaje de perfil listo: en la pestaña Poses aplícale «Caminar de perfil» o «Correr de perfil».' : 'Personaje de ejemplo listo: arrastra sus huesos (K) o aplícale una acción en la pestaña Poses.', 6000);
   },
 
   newGaitDemo() { this.newDemo(anBuildGaitDemo, 'Caminar y correr'); },
   newMountainDemo() { this.newDemo(anBuildMountainDemo, 'Subir y bajar la montaña'); },
+  newFxDemo() { this.newDemo(anBuildFxDemo, 'Luces, partículas y física'); },
 
   newDemo(build, name) {
     if (!this.confirmDiscard()) return;
@@ -1683,13 +1716,23 @@ const AnimUI = {
         <tr><td><kbd>F8</kbd></td><td>Convertir en símbolo</td></tr>
         <tr><td><kbd>Intro</kbd></td><td>Reproducir / detener · <kbd>Ctrl</kbd>+<kbd>Intro</kbd> probar película</td></tr>
         <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Fotograma anterior / siguiente</td></tr>
-        <tr><td><kbd>V</kbd> <kbd>B</kbd> <kbd>E</kbd> <kbd>U</kbd></td><td>Selección · Pincel · Borrador · Formas</td></tr>
+        <tr><td><kbd>V</kbd> <kbd>R</kbd> <kbd>B</kbd> <kbd>E</kbd> <kbd>U</kbd></td><td>Selección · Rotar · Pincel · Borrador · Formas</td></tr>
         <tr><td><kbd>K</kbd></td><td>Huesos: posar personajes con cinemática inversa</td></tr>
         <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Trayectoria de movimiento · Cámara</td></tr>
         <tr><td><kbd>X</kbd> <kbd>L</kbd></td><td>(Editor de personajes) Crear huesos · Recortar pieza</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Salir del símbolo o personaje que editas</td></tr>
       </table>
       <p><b>Personajes con huesos:</b> + Personaje en la Biblioteca. Recorta la imagen en piezas, crea los huesos, vincula las piezas y usa la herramienta Huesos (K) en cada fotograma clave. La pestaña <b>Poses</b> guarda poses y aplica acciones (caminar, saludar, saltar…) en los fotogramas que elijas.</p>
+      <p><b>Capas avanzadas</b> (botones ◐ 💡 ✨ bajo la línea de tiempo y menú Insertar):</p>
+      <ul>
+        <li><b>◐ Máscara:</b> lo que dibujes en ella es lo único visible de las capas que recorta (borde suave e inversión).</li>
+        <li><b>💡 Luces:</b> puntual, foco, direccional y ambiental. Iluminan la escena; las capas con <i>sombra</i> la proyectan según las luces y las que tienen <i>resplandor › emite luz</i> iluminan su alrededor.</li>
+        <li><b>✨ Partículas:</b> fuego, humo, chispas, lluvia, nieve, agua, burbujas, confeti, magia, explosión, hojas… El emisor se mueve y anima como cualquier objeto.</li>
+        <li><b>Relacionar con:</b> en las propiedades de la capa, haz que siga a otra capa o al hueso de un personaje (un sombrero en la cabeza, un objeto en la mano).</li>
+        <li><b>Física:</b> el botón 〰 de un hueso (pelo, capa, cola) lo hace balancearse solo; una imagen con «Tela» ondea con el viento.</li>
+        <li><b>Recorte automático:</b> «Quitar el fondo» y «Separar en piezas» en las propiedades de una imagen.</li>
+        <li><b>Ver › Trayectoria completa:</b> muestra el recorrido del elemento seleccionado en toda la capa.</li>
+      </ul>
       <p><b>Velocidad:</b> Modificar › Documento (Ctrl+J) define cuántos fotogramas forman un segundo de video.</p>`);
   },
 
@@ -1705,6 +1748,7 @@ const AnimUI = {
         { label: 'Abrir…', accel: 'Ctrl+O', action: () => this.open() },
         { label: 'Ejemplo: personaje caminando y corriendo', action: () => this.newGaitDemo() },
         { label: 'Ejemplo: subir y bajar una montaña (imagen grande y cámara)', action: () => this.newMountainDemo() },
+        { label: 'Ejemplo: luces, sombras, partículas y física', action: () => this.newFxDemo() },
         { label: 'Guardar', accel: 'Ctrl+S', action: () => this.save(false) },
         { label: 'Guardar como…', accel: 'Ctrl+Shift+S', action: () => this.save(true) },
         '-',
@@ -1739,6 +1783,9 @@ const AnimUI = {
         { label: 'Nueva capa', accel: 'Ctrl+Shift+N', action: () => this.addLayer('normal'), enabled: notRig },
         { label: 'Capa guía de movimiento', action: () => this.addLayer('guide'), enabled: notRig },
         { label: 'Capa de audio', action: () => this.addLayer('audio'), enabled: () => !anTop() },
+        { label: 'Capa de máscara', action: () => this.addLayer('mask'), enabled: notRig },
+        { label: 'Capa de luces', action: () => this.addLayer('light'), enabled: notRig },
+        { label: 'Partículas y simulaciones (fuego, humo, agua…)…', action: () => this.particlesDialog(), enabled: notRig },
         { label: 'Cámara', action: () => { this.ensureCameraLayer(); anCommit('Añadir cámara'); this.refreshAll(); }, enabled: () => !anTop() },
         { label: 'Cámara que sigue a la selección…', action: () => this.cameraFollowDialog(), enabled: () => !anTop() && Anim.sel.length === 1 },
         { label: 'Cámara: encuadrar todo el fondo aquí', action: () => this.cameraFitAll(), enabled: () => !anTop() },
@@ -1801,6 +1848,7 @@ const AnimUI = {
         { label: 'Tamaño real (100%)', accel: 'Ctrl+1', action: () => AnimView.setZoom(1) },
         '-',
         { label: (Anim.onion.on ? '✓ ' : '') + 'Papel cebolla', accel: 'Ctrl+Shift+O', action: () => { Anim.onion.on = !Anim.onion.on; this.buildTimelineBar(); this.buildOptions(); UI.buildMenus(); AnimView.requestRender(); } },
+        { label: (AN_OPTS.trail ? '✓ ' : '') + 'Trayectoria completa del elemento seleccionado', action: () => { AN_OPTS.trail = !AN_OPTS.trail; UI.buildMenus(); AnimView.requestRender(); } },
         { label: (Anim.camView ? '✓ ' : '') + 'Vista de cámara', action: () => { Anim.camView = !Anim.camView; this.buildOptions(); UI.buildMenus(); AnimView.requestRender(); } },
         '-',
         { label: 'Herramientas de desarrollo', accel: 'F12', action: () => window.api?.toggleDevTools() },

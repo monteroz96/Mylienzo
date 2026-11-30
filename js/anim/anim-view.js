@@ -3,6 +3,7 @@
 
 const AN_TOOLS = [
   { id: 'select', name: 'Selección y transformación', key: 'V', icon: '➤', modes: ['stage', 'rig'] },
+  { id: 'rotate', name: 'Rotar (Mayús: de 15 en 15 · arrastra el centro para mover el punto de giro)', key: 'R', icon: '⟳', modes: ['stage'] },
   { id: 'brush', name: 'Pincel', key: 'B', icon: '🖌', modes: ['stage', 'rig'] },
   { id: 'eraser', name: 'Borrador', key: 'E', icon: '⌫', modes: ['stage', 'rig'] },
   { id: 'shape', name: 'Formas', key: 'U', icon: '◼', modes: ['stage'] },
@@ -20,6 +21,7 @@ const AN_OPTS = {
   eraser: { size: 24 },
   shape: { shape: 'rect', fill: true, width: 4, color: '#3d8bfd' },
   pose: { ik: true },
+  trail: false, // ver la trayectoria completa del elemento seleccionado
 };
 
 const AnimView = {
@@ -235,12 +237,12 @@ const AnimView = {
     for (const it of sel) {
       const b = anContentBounds(it.el, it.st.local);
       if (!b) continue;
-      const m = AM.mul(Mc, anElMatrix(it.el));
+      const m = AM.chain(Mc, it.pm || AM.id(), anElMatrix(it.el));
       const pts = [[b.x1, b.y1], [b.x2, b.y1], [b.x2, b.y2], [b.x1, b.y2]].map(([x, y]) => AM.apply(m, x, y));
       c.strokeStyle = it.layer.locked ? '#888' : '#3d8bfd'; c.lineWidth = 1.2 * dpr;
       c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.stroke();
     }
-    if (this.tool === 'select') {
+    if (this.tool === 'select' || this.tool === 'rotate') {
       const box = this.selBox();
       if (box) {
         c.fillStyle = '#fff'; c.strokeStyle = '#3d8bfd'; c.lineWidth = 1.2 * dpr;
@@ -266,6 +268,18 @@ const AnimView = {
   drawDragPreview(c, Mc) {
     const d = this.drag, dpr = this.dpr;
     c.setTransform(1, 0, 0, 1, 0, 0);
+    if (d && d.type === 'rotate' && d.showAngle && d.items?.[0]) {
+      const it = d.items[0], ang = anNormDeg((it.e.rot || 0) - (it.start.rot || 0));
+      const pv = AM.apply(Mc, d.box.pivot.x, d.box.pivot.y), h = this.hover;
+      c.strokeStyle = 'rgba(255,176,46,.85)'; c.lineWidth = 1.2 * dpr; c.setLineDash([4 * dpr, 3 * dpr]);
+      if (h) { c.beginPath(); c.moveTo(pv.x, pv.y); c.lineTo(h.sx, h.sy); c.stroke(); }
+      c.setLineDash([]);
+      const txt = (ang > 0 ? '+' : '') + ang.toFixed(1) + '°';
+      c.font = `600 ${12 * dpr}px Segoe UI, sans-serif`;
+      const tx = (h ? h.sx : pv.x) + 14 * dpr, ty = (h ? h.sy : pv.y) - 12 * dpr, w = c.measureText(txt).width + 12 * dpr;
+      c.fillStyle = 'rgba(20,20,24,.85)'; c.fillRect(tx, ty - 11 * dpr, w, 20 * dpr);
+      c.fillStyle = '#ffb02e'; c.textBaseline = 'middle'; c.fillText(txt, tx + 6 * dpr, ty - 1 * dpr);
+    }
     if (d && d.type === 'marquee' && d.cur) {
       const a = AM.apply(Mc, d.start.x, d.start.y), b = AM.apply(Mc, d.cur.x, d.cur.y);
       c.strokeStyle = '#3d8bfd'; c.fillStyle = 'rgba(61,139,253,.12)'; c.lineWidth = 1 * dpr; c.setLineDash([4 * dpr, 3 * dpr]);
@@ -302,18 +316,26 @@ const AnimView = {
     }
   },
 
+  // Trazo guía del movimiento: la interpolación actual o, con «Ver › Trayectoria completa», toda la capa
   drawMotionDots(c, Mc, it) {
-    const span = anSpanOf(it.layer, Anim.frame);
-    if (!span || !span.key.tween || !span.next) return;
     const tl = anTimeline();
+    let f0, f1;
+    if (AN_OPTS.trail) { f0 = 0; f1 = it.layer.end - 1; }
+    else {
+      const span = anSpanOf(it.layer, Anim.frame);
+      if (!span || !span.key.tween || !span.next) return;
+      f0 = span.start; f1 = span.next.f;
+    }
+    if (f1 - f0 > 2000) f1 = f0 + 2000;
     c.fillStyle = 'rgba(61,139,253,.85)';
     let prev = null;
     c.strokeStyle = 'rgba(61,139,253,.5)'; c.lineWidth = 1 * this.dpr;
-    for (let f = span.start; f <= span.next.f; f++) {
+    for (let f = f0; f <= f1; f++) {
       const st = anLayerState(it.layer, f, tl);
       const e = st?.elements.find((x) => x.id === it.el.id);
-      if (!e) continue;
-      const p = AM.apply(Mc, e.x, e.y);
+      if (!e) { prev = null; continue; }
+      const p = AM.apply(AM.mul(Mc, anLayerMatrix(tl, it.layer, f)), e.x, e.y);
+      if (st.key.f === f) { c.save(); c.fillStyle = '#ffb02e'; c.beginPath(); c.arc(p.x, p.y, 4.5 * this.dpr, 0, 7); c.fill(); c.restore(); }
       if (prev) { c.beginPath(); c.moveTo(prev.x, prev.y); c.lineTo(p.x, p.y); c.stroke(); }
       c.beginPath(); c.arc(p.x, p.y, (f === Anim.frame ? 3.5 : 2) * this.dpr, 0, 7); c.fill();
       prev = p;
@@ -398,12 +420,13 @@ const AnimView = {
       const sel = anSelected().filter((x) => !x.layer.locked);
       if (!sel.length) return null;
       if (sel.length === 1) {
-        B = anElMatrix(sel[0].el);
+        const pm = sel[0].pm || AM.id();
+        B = AM.mul(pm, anElMatrix(sel[0].el));
         b = anContentBounds(sel[0].el, sel[0].st.local);
-        pivot = { x: sel[0].el.x, y: sel[0].el.y };
+        pivot = AM.apply(pm, sel[0].el.x, sel[0].el.y);
       } else {
         B = AM.id();
-        for (const it of sel) b = anBoundsThrough(anContentBounds(it.el, it.st.local), anElMatrix(it.el), b);
+        for (const it of sel) b = anBoundsThrough(anContentBounds(it.el, it.st.local), AM.mul(it.pm || AM.id(), anElMatrix(it.el)), b);
       }
       if (!b) return null;
     }
@@ -449,6 +472,7 @@ const AnimView = {
       if (tool === 'zoom') { const r = this.cv.getBoundingClientRect(); this.setZoom(this.zoom * (e.altKey || e.button === 2 ? 1 / 1.5 : 1.5), e.clientX - r.left, e.clientY - r.top); return; }
       if (anInRig()) return this.rigDown(e, p, tool);
       if (tool === 'select') return this.selectDown(e, p);
+      if (tool === 'rotate') return this.rotateDown(e, p);
       if (tool === 'brush' || tool === 'eraser') return this.paintDown(e, p, tool);
       if (tool === 'shape') { if (this.paintLayer()) this.drag = { type: 'shape', start: p, cur: p }; return; }
       if (tool === 'pose') return this.poseDown(e, p, sp);
@@ -545,6 +569,7 @@ const AnimView = {
     else if (t === 'shape' || t === 'path' || t === 'bone' || t === 'lasso') cur = 'crosshair';
     else if (t === 'camera') cur = 'move';
     else if (t === 'pose') cur = this.hover?.bone ? 'grab' : 'default';
+    else if (t === 'rotate') cur = p && this.handleAt(p)?.h.kind === 'pivot' ? 'crosshair' : 'alias';
     else if (t === 'select' && p) {
       const h = this.handleAt(p);
       if (h) cur = h.h.kind === 'rot' ? 'alias' : h.h.kind === 'pivot' ? 'crosshair' : 'nwse-resize';
@@ -553,6 +578,17 @@ const AnimView = {
   },
 
   // ---------- Selección y transformación ----------
+
+  // Herramienta Rotar: gira la selección alrededor de su punto de giro arrastrando en cualquier sitio
+  rotateDown(e, p) {
+    const h = this.handleAt(p);
+    if (h && h.h.kind === 'pivot') return this.transformStart(e, p, 'pivot', h);
+    const hit = anHitAt(p.x, p.y);
+    if (hit && !Anim.sel.includes(hit.el.id)) { Anim.sel = [hit.el.id]; Anim.layerId = hit.layer.id; AnimUI.refreshPanels(); AnimTimeline.render(); }
+    if (!anSelected().length) { toast('Selecciona primero lo que quieres girar'); return; }
+    this.transformStart(e, p, 'rotate');
+    if (this.drag) this.drag.showAngle = true;
+  },
 
   selectDown(e, p) {
     const h = this.handleAt(p);
@@ -578,7 +614,10 @@ const AnimView = {
     if (!ids.length) return;
     const box = h ? h.box : this.selBox();
     const items = [];
-    anEditElements(ids, (el) => items.push({ e: el, start: anDeep(el), m: anElMatrix(el) }));
+    for (const id of ids) {
+      const pm = anFindSelected(id)?.pm || AM.id();
+      anEditElements([id], (el) => items.push({ e: el, start: anDeep(el), m: AM.mul(pm, anElMatrix(el)), ipm: AM.inv(pm) }));
+    }
     this.drag = { type, start: p, items, box, handle: h?.h, changed: false };
   },
 
@@ -609,13 +648,14 @@ const AnimView = {
       if (d.items.length !== 1) return;
       const it = d.items[0];
       const lp = AM.apply(AM.inv(it.m), p.x, p.y);
-      it.e.px = lp.x; it.e.py = lp.y; it.e.x = p.x; it.e.y = p.y;
+      const q = AM.apply(it.ipm, p.x, p.y);
+      it.e.px = lp.x; it.e.py = lp.y; it.e.x = q.x; it.e.y = q.y;
       d.changed = true;
       return;
     }
     for (const it of d.items) {
       Object.assign(it.e, { x: it.start.x, y: it.start.y, rot: it.start.rot, sx: it.start.sx, sy: it.start.sy });
-      anSetElFromMatrix(it.e, AM.mul(G, it.m));
+      anSetElFromMatrix(it.e, AM.chain(it.ipm, G, it.m));
       if (d.type === 'rotate') it.e.rot = it.start.rot + anNormDeg(it.e.rot - it.start.rot);
     }
     d.changed = true;
@@ -638,7 +678,7 @@ const AnimView = {
 
   paintLayer() {
     const L = anLayer();
-    if (!L || L.type !== 'normal') { toast('Elige una capa normal para dibujar'); return null; }
+    if (!L || (L.type !== 'normal' && L.type !== 'mask')) { toast('Elige una capa normal (o de máscara) para dibujar'); return null; }
     if (L.locked) { toast('La capa está bloqueada'); return null; }
     if (!L.visible) { toast('La capa está oculta'); return null; }
     return L;
@@ -681,7 +721,7 @@ const AnimView = {
         isNew = true;
       }
     }
-    localM = anElMatrix(target);
+    localM = AM.mul(anLayerMatrix(anTimeline(), L, Anim.frame), anElMatrix(target));
     const r = target.ref && Anim.rt.get(target.ref), as = target.ref && anFindAsset(target.ref);
     if (r?.canvas) existing = { canvas: r.canvas, x: as.ox || 0, y: as.oy || 0 };
     const S = this.paintSession(localM, existing);
@@ -832,9 +872,11 @@ const AnimView = {
   poseMove(e, p) {
     const d = this.drag;
     const pose = d.el ? d.el.pose : Anim.testPose;
-    const toRig = d.el ? AM.inv(anElMatrix(d.el)) : AM.id();
+    const pm = d.el ? anFindSelected(d.elId)?.pm || AM.id() : AM.id();
+    const toRig = d.el ? AM.inv(AM.mul(pm, anElMatrix(d.el))) : AM.id();
     if (d.moveRoot) {
-      d.el.x = d.startEl.x + p.x - d.start.x; d.el.y = d.startEl.y + p.y - d.start.y;
+      const ip = AM.inv(pm), dx = p.x - d.start.x, dy = p.y - d.start.y;
+      d.el.x = d.startEl.x + ip[0] * dx + ip[2] * dy; d.el.y = d.startEl.y + ip[1] * dx + ip[3] * dy;
       d.changed = true; return;
     }
     const lp = AM.apply(toRig, p.x, p.y);

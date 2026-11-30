@@ -1129,10 +1129,11 @@ function textMetrics(ctx, c) {
 }
 
 // Rectángulo (centro y tamaño) del clip dentro del fotograma, en píxeles del proyecto.
-function clipBox(ctx, c) {
+function clipBox(ctx, c, t = Video.time) {
   const P = Video.project;
   if (c.kind === 'adjust') return { cx: P.width / 2, cy: P.height / 2, w: P.width, h: P.height };
-  const cx = P.width / 2 + c.x, cy = P.height / 2 + c.y;
+  const tk = c.track ? trackOffset(c, t) : null; // seguimiento de movimiento (video-track.js)
+  const cx = P.width / 2 + c.x + (tk ? tk.dx : 0), cy = P.height / 2 + c.y + (tk ? tk.dy : 0);
   if (c.kind === 'sticker') { const d = stickerDims(c); return { cx, cy, w: d.w * c.scale, h: d.h * c.scale }; }
   if (c.kind === 'text') {
     const m = textMetrics(ctx, c);
@@ -1230,7 +1231,7 @@ function drawClip(ctx, c, t, fx = {}) {
   const S = c.anim ? animState(c, t) : null;
   const alpha = c.opacity * fadeFactor(c, t) * (fx.alpha ?? 1) * (S ? S.alpha : 1);
   if (alpha <= 0.001) return;
-  const box = clipBox(ctx, c);
+  const box = clipBox(ctx, c, t);
   if (!box) return;
   ctx.save();
   if (fx.clip) fx.clip(ctx);

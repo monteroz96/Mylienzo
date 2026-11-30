@@ -97,7 +97,8 @@ const TOOL_HELP = {
 
 const ANIM_TOOL_HELP = {
   select: { what: 'Selecciona, mueve, gira y escala objetos del escenario.', how: ['Clic para seleccionar; arrastra para mover.', 'Usa las asas para escalar y girar.', 'Doble clic en un símbolo o personaje para editarlo por dentro.'] },
-  brush: { what: 'Dibuja a mano alzada en el fotograma clave actual.', how: ['Arrastra para dibujar. Activa el papel cebolla para ver los fotogramas vecinos.'] },
+  rotate: { what: 'Gira la selección alrededor de su punto de giro.', how: ['Arrastra en cualquier parte del escenario para girar.', 'Mayús: gira de 15 en 15 grados.', 'Arrastra el punto central para cambiar el punto de giro.'] },
+  brush: { what: 'Dibuja a mano alzada en el fotograma clave actual, con varios tipos de pincel.', how: ['Elige el tipo arriba: redondo, marcador, lápiz, tinta, caligrafía, aerógrafo, carboncillo, acuarela, spray o textura.', 'Textura: elige cualquier imagen como punta (hojas, estrellas, hierba…); puede girar con el trazo y usar sus colores.', 'Con lápiz digital, la presión cambia el grosor. Activa el papel cebolla para ver los fotogramas vecinos.'] },
   eraser: { what: 'Borra partes de un dibujo.', how: ['Arrastra sobre el dibujo.'] },
   shape: { what: 'Dibuja rectángulos, elipses y líneas como objetos.', how: ['Arrastra para dibujar; elige forma, relleno y grosor arriba.'] },
   pose: { what: 'Mueve los huesos de un personaje.', how: ['Arrastra una mano o un pie y el resto del brazo o la pierna se acomoda solo (cinemática inversa).', 'Alt+arrastrar gira un solo hueso.'] },
