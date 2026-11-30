@@ -1,0 +1,18 @@
+# Dependencias (se instalan con «npm install»)
+node_modules/
+
+# Ejecutables generados («Crear ejecutable.bat» y «Crear instalador.bat»)
+dist/
+dist-instalador/
+
+# Configuración local de herramientas
+.claude/
+.vscode/
+.idea/
+
+# Archivos del sistema y temporales
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+npm-debug.log*

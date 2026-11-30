@@ -1,0 +1,106 @@
+{
+  "name": "lienzo",
+  "productName": "Lienzo",
+  "version": "0.1.0",
+  "description": "Lienzo: editor de imágenes, video y animación",
+  "author": "Monteroz (https://github.com/monteroz96)",
+  "license": "MIT",
+  "homepage": "https://github.com/monteroz96/Mylienzo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monteroz96/Mylienzo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/monteroz96/Mylienzo/issues"
+  },
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "node scripts/build-win.js",
+    "icono": "node scripts/make-icon.js",
+    "instalador": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "mp4-muxer": "^5.2.2"
+  },
+  "build": {
+    "appId": "app.lienzo.editor",
+    "productName": "Lienzo",
+    "copyright": "Copyright © 2026 monteroz96",
+    "electronDist": "node_modules/electron/dist",
+    "asar": false,
+    "directories": {
+      "output": "dist-instalador",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "stt-worker.js",
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "build/icon.png",
+      "package.json",
+      "node_modules/**/*",
+      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "Lienzo"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lienzo",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Lienzo",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "3082",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Lienzo-Setup-${version}.exe"
+    },
+    "fileAssociations": [
+      {
+        "ext": "lienzoa",
+        "name": "Lienzo.Animacion",
+        "description": "Animación de Lienzo",
+        "icon": "build/icon.ico"
+      },
+      {
+        "ext": "lienzov",
+        "name": "Lienzo.Video",
+        "description": "Proyecto de video de Lienzo",
+        "icon": "build/icon.ico"
+      },
+      {
+        "ext": "lienzo",
+        "name": "Lienzo.Imagen",
+        "description": "Proyecto de imagen de Lienzo",
+        "icon": "build/icon.ico"
+      }
+    ]
+  }
+}

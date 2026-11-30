@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: lienzo-media:; media-src 'self' data: blob: lienzo-media:; connect-src 'self' data: blob: lienzo-media:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Lienzo</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/anim.css">
+</head>
+<body>
+  <div id="app">
+    <header id="menubar"></header>
+    <div id="optionsbar"></div>
+    <div id="main">
+      <aside id="toolbar">
+        <div id="tools"></div>
+        <div id="colors">
+          <div class="swatch-wrap">
+            <button id="color-secondary" class="swatch" title="Color secundario (clic para cambiar)"></button>
+            <button id="color-primary" class="swatch" title="Color principal (clic para cambiar)"></button>
+          </div>
+          <div class="color-actions">
+            <button id="color-swap" title="Intercambiar colores (X)">⇄</button>
+            <button id="color-reset" title="Negro y blanco (D)">◪</button>
+          </div>
+        </div>
+      </aside>
+
+      <section id="workspace">
+        <canvas id="view"></canvas>
+        <canvas id="overlay"></canvas>
+        <div id="start">
+          <div class="start-card">
+            <div class="start-logo">Lienzo</div>
+            <p class="start-sub">Editor de imágenes</p>
+            <div class="start-actions">
+              <button class="btn primary big" data-act="new">Nueva imagen</button>
+              <button class="btn big" data-act="open">Abrir imagen</button>
+              <button class="btn big" data-act="paste">Pegar del portapapeles</button>
+            </div>
+            <p class="muted">También puedes arrastrar una imagen aquí</p>
+          </div>
+        </div>
+      </section>
+
+      <aside id="panels">
+        <div class="panel" id="panel-nav">
+          <div class="panel-title">Navegador</div>
+          <div class="nav-wrap"><canvas id="nav"></canvas></div>
+          <div class="nav-zoom">
+            <input type="range" id="zoom-range" min="-600" max="500" step="1" value="0">
+            <span id="zoom-label">100%</span>
+          </div>
+        </div>
+        <div class="panel" id="panel-swatches">
+          <div class="panel-title">Muestras</div>
+          <div id="swatches"></div>
+        </div>
+        <div class="panel grow" id="panel-layers">
+          <div class="panel-title">Capas</div>
+          <div class="layer-controls">
+            <select id="layer-blend" title="Modo de fusión"></select>
+            <label>Opacidad <input type="range" id="layer-opacity" min="0" max="100" value="100"><span id="layer-opacity-val">100%</span></label>
+          </div>
+          <div id="layers"></div>
+          <div class="panel-buttons" id="layer-buttons"></div>
+        </div>
+        <div class="panel" id="panel-history">
+          <div class="panel-title">Historial</div>
+          <div id="history"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Editor de video -->
+    <div id="video">
+      <div class="v-top">
+        <aside class="vpanel" id="v-library">
+          <div class="v-libtabs">
+            <button class="v-libtab active" data-tab="media" tabindex="-1">Medios</button>
+            <button class="v-libtab" data-tab="trans" tabindex="-1">Transiciones</button>
+            <button class="v-libtab" data-tab="sound" tabindex="-1">Sonidos</button>
+            <button class="v-libtab" data-tab="fx" tabindex="-1">Efectos</button>
+            <button class="v-libtab" data-tab="stickers" tabindex="-1">Stickers</button>
+          </div>
+          <div id="v-media-pane" class="v-pane">
+            <div class="v-lib-actions">
+              <button class="btn primary" id="v-import" tabindex="-1">+ Importar</button>
+              <button class="btn" id="v-add-text" tabindex="-1">T Texto</button>
+            </div>
+            <div class="v-lib-actions" style="padding-top:0">
+              <button class="btn v-tpl-btn" id="v-templates" tabindex="-1">✦ Plantillas</button>
+              <button class="btn" id="v-add-color" tabindex="-1" title="Fondo de color sólido o degradado">▣ Fondo</button>
+            </div>
+            <div id="v-media-list"></div>
+          </div>
+          <div id="v-trans-pane" class="v-pane hidden">
+            <div class="v-empty v-trans-help">Arrastra una transición al punto donde se juntan dos clips de la misma pista. Pasa el ratón por encima para verla en movimiento.</div>
+            <div id="v-trans-list"></div>
+          </div>
+          <div id="v-sound-pane" class="v-pane hidden">
+            <div id="v-sound-list"></div>
+          </div>
+          <div id="v-fx-pane" class="v-pane hidden">
+            <div id="v-fx-list"></div>
+          </div>
+          <div id="v-stk-pane" class="v-pane hidden">
+            <div id="v-stk-list"></div>
+          </div>
+        </aside>
+        <section id="v-preview">
+          <div id="v-stage"><canvas id="v-canvas"></canvas><div id="v-selbox"></div></div>
+          <div id="v-transport"></div>
+        </section>
+        <aside class="vpanel" id="v-inspector">
+          <div class="panel-title">Propiedades</div>
+          <div id="v-props"></div>
+        </aside>
+      </div>
+      <div id="v-toolbar">
+        <button class="btn" id="v-btn-split" title="Dividir el clip en el cursor (S)" tabindex="-1">✂ Dividir</button>
+        <button class="btn" id="v-btn-dup" title="Duplicar clip (Ctrl+D)" tabindex="-1">⧉ Duplicar</button>
+        <button class="btn" id="v-btn-del" title="Eliminar clip (Supr)" tabindex="-1">🗑 Eliminar</button>
+        <span class="v-sep"></span>
+        <button class="btn" id="v-btn-vtrack" tabindex="-1">+ Pista de video</button>
+        <button class="btn" id="v-btn-atrack" tabindex="-1">+ Pista de audio</button>
+        <span class="v-sep"></span>
+        <label class="opt"><input type="checkbox" id="v-snap" checked tabindex="-1"> Imán</label>
+        <label class="opt">Zoom <input type="range" id="v-zoom" min="100" max="923" value="591" tabindex="-1"></label>
+        <button class="btn" id="v-btn-fit" title="Ajustar la línea de tiempo (Ctrl+0)" tabindex="-1">Ajustar</button>
+        <button class="btn v-export" id="v-btn-voice" title="Grabar voz con el micrófono (R)" tabindex="-1">🎙 Grabar voz</button>
+        <button class="btn primary" id="v-btn-export" tabindex="-1">Exportar video</button>
+      </div>
+      <div id="v-scroll"><div id="v-content"></div></div>
+    </div>
+
+    <!-- Animador -->
+    <div id="anim">
+      <div id="a-options"></div>
+      <div class="a-top">
+        <aside id="a-tools"></aside>
+        <section id="a-center">
+          <div id="a-stage"><canvas id="a-view"></canvas><div id="a-hint" class="hidden"></div></div>
+        </section>
+        <aside id="a-side">
+          <div class="a-tabs" id="a-tabs"></div>
+          <div id="a-panel"></div>
+        </aside>
+      </div>
+      <div id="a-timeline">
+        <div id="a-tl-bar"></div>
+        <div id="a-tl-body">
+          <div id="a-tl-left"><div class="a-tl-lhead">Capas</div><div id="a-tl-layers"></div></div>
+          <div id="a-tl-frames"><div id="a-tl-spacer"></div><canvas id="a-tl-canvas"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <footer id="statusbar">
+      <span id="st-zoom"></span>
+      <span id="st-size"></span>
+      <span id="st-pos"></span>
+      <span id="st-msg"></span>
+    </footer>
+  </div>
+
+  <div id="dialog-root"></div>
+  <div id="toast"></div>
+  <input type="color" id="color-input" class="hidden-input">
+  <input type="file" id="file-input" class="hidden-input" accept="image/*,.lienzo">
+
+  <script src="js/util.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/document.js"></script>
+  <script src="js/view.js"></script>
+  <script src="js/figures.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/objects.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/colorpicker.js"></script>
+  <script src="js/toolhelp.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/video/video-core.js"></script>
+  <script src="js/video/video-sound.js"></script>
+  <script src="js/video/video-fx.js"></script>
+  <script src="js/video/video-stickers.js"></script>
+  <script src="js/video/video-templates.js"></script>
+  <script src="js/video/video-voice.js"></script>
+  <script src="js/video/video-subs.js"></script>
+  <script src="js/video/video-ui.js"></script>
+  <script src="node_modules/mp4-muxer/build/mp4-muxer.js"></script>
+  <script src="js/video/video-export.js"></script>
+  <script src="js/video/video-denoise.js"></script>
+  <script src="js/anim/anim-math.js"></script>
+  <script src="js/anim/anim-core.js"></script>
+  <script src="js/anim/anim-view.js"></script>
+  <script src="js/anim/anim-timeline.js"></script>
+  <script src="js/anim/anim-audio.js"></script>
+  <script src="js/anim/anim-samples.js"></script>
+  <script src="js/anim/anim-export.js"></script>
+  <script src="js/anim/anim-ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
